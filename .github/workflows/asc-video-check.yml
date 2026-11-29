@@ -1,0 +1,46 @@
+name: App Store 2.31.5 video check (read only)
+
+# Reads, changes nothing: does 2.31.5's App Review submission carry the demo
+# video (App Review attachment) and the App Store preview videos, like 2.31.4?
+on:
+  push:
+    branches: [submit-2315]
+    paths: [.github/workflows/asc-video-check.yml]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Read both versions
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          node --input-type=module <<'JS'
+          import crypto from "node:crypto";
+          const e=process.env, enc=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+          function token(){const t=Math.floor(Date.now()/1000);const u=enc({alg:"ES256",kid:e.ASC_KEY_ID,typ:"JWT"})+"."+enc({iss:e.ASC_ISSUER_ID,iat:t,exp:t+600,aud:"appstoreconnect-v1"});return u+"."+crypto.sign("sha256",Buffer.from(u),{key:e.ASC_KEY_P8,dsaEncoding:"ieee-p1363"}).toString("base64url");}
+          async function api(path){const r=await fetch("https://api.appstoreconnect.apple.com/v1/"+path,{headers:{Authorization:"Bearer "+token()}});const s=await r.text();if(!r.ok)return {error:r.status};return s?JSON.parse(s):{};}
+          const app=(await api("apps?filter[bundleId]=io.github.willyros01.scorecard")).data[0];
+          const vers=(await api(`apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=10`)).data;
+          for (const v of vers.filter(v=>["2.31.4","2.31.5"].includes(v.attributes.versionString))) {
+            const rd=await api("appStoreVersions/"+v.id+"/appStoreReviewDetail");
+            let att=[]; if(rd.data){const a=await api("appStoreReviewDetails/"+rd.data.id+"/appStoreReviewAttachments"); att=(a.data||[]).map(x=>x.attributes.fileName+" ("+(x.attributes.assetDeliveryState&&x.attributes.assetDeliveryState.state)+")");}
+            let previews=[];
+            for (const l of ((await api("appStoreVersions/"+v.id+"/appStoreVersionLocalizations")).data||[])) {
+              for (const s of ((await api("appStoreVersionLocalizations/"+l.id+"/appPreviewSets")).data||[])) {
+                const p=await api("appPreviewSets/"+s.id+"/appPreviews"); previews.push(l.attributes.locale+" "+s.attributes.previewType+": "+(p.data||[]).length);
+              }
+            }
+            console.log(`VERSION ${v.attributes.versionString} (${v.attributes.appStoreState})`);
+            console.log("  App Review attachments (demo video for Apple): "+(att.length?att.join(", "):"none"));
+            console.log("  App Store preview videos: "+(previews.length?previews.join(", "):"none"));
+            console.log("  Review notes mention a video: "+/video/i.test((rd.data&&rd.data.attributes.notes)||""));
+          }
+          JS
