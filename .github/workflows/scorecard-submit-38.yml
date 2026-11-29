@@ -1,7 +1,7 @@
 name: Scorecard 2.31.5 (build 38) to App Review
 
 # Willy, 29 Nov 2026: "Just do 1" — send TestFlight build 38 (2.31.5) to App
-# Review as the next App Store update, MANUAL release (he releases it himself).
+# Review as the next App Store update, released automatically once Apple approves it (Willy, 29 Nov 9:42).
 # Listing, pictures and review sign-in are carried over from 2.31.4; only
 # "What's New" is new. Stops, changing nothing more, if anything is unexpected.
 on:
@@ -48,12 +48,12 @@ jobs:
 
           let ver=versions.find(v=>v.attributes.versionString==="2.31.5");
           if(!ver){
-            ver=(await api("POST","appStoreVersions",{data:{type:"appStoreVersions",attributes:{platform:"IOS",versionString:"2.31.5",releaseType:"MANUAL"},relationships:{app:{data:{type:"apps",id:app.id}}}}})).data;
-            console.log("CREATED version 2.31.5 (manual release)");
+            ver=(await api("POST","appStoreVersions",{data:{type:"appStoreVersions",attributes:{platform:"IOS",versionString:"2.31.5",releaseType:"AFTER_APPROVAL"},relationships:{app:{data:{type:"apps",id:app.id}}}}})).data;
+            console.log("CREATED version 2.31.5 (released automatically after approval)");
           } else if(!["PREPARE_FOR_SUBMISSION","DEVELOPER_REJECTED","REJECTED","METADATA_REJECTED"].includes(ver.attributes.appStoreState)) throw Error("2.31.5 is already "+ver.attributes.appStoreState);
-          await api("PATCH","appStoreVersions/"+ver.id,{data:{type:"appStoreVersions",id:ver.id,attributes:{releaseType:"MANUAL"}}});
+          await api("PATCH","appStoreVersions/"+ver.id,{data:{type:"appStoreVersions",id:ver.id,attributes:{releaseType:"AFTER_APPROVAL"}}});
           await api("PATCH","appStoreVersions/"+ver.id+"/relationships/build",{data:{type:"builds",id:build.id}});
-          console.log("BUILD 38 attached; release: manual");
+          console.log("BUILD 38 attached; release: automatic after approval");
 
           const locs=(await api("GET","appStoreVersions/"+ver.id+"/appStoreVersionLocalizations")).data;
           const en=locs.find(l=>l.attributes.locale==="en-US");
@@ -86,5 +86,5 @@ jobs:
           const bfin=(await api("GET","appStoreVersions/"+ver.id+"/build")).data.attributes.version;
           console.log("FINAL", JSON.stringify({version:vfin.versionString,state:vfin.appStoreState,submission:fin,build:bfin,release:vfin.releaseType}));
           if(!["WAITING_FOR_REVIEW","IN_REVIEW"].includes(fin)||bfin!=="38")throw Error("Submission not confirmed");
-          console.log("PASS The Scorecard 2.31.5 (build 38) is waiting for App Review; manual release");
+          console.log("PASS The Scorecard 2.31.5 (build 38) is waiting for App Review; released automatically after approval");
           JS
