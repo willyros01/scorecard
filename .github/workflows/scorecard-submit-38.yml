@@ -1,0 +1,90 @@
+name: Scorecard 2.31.5 (build 38) to App Review
+
+# Willy, 29 Nov 2026: "Just do 1" — send TestFlight build 38 (2.31.5) to App
+# Review as the next App Store update, MANUAL release (he releases it himself).
+# Listing, pictures and review sign-in are carried over from 2.31.4; only
+# "What's New" is new. Stops, changing nothing more, if anything is unexpected.
+on:
+  push:
+    branches: [v2]
+    paths: [.github/workflows/scorecard-submit-38.yml]
+permissions:
+  contents: read
+jobs:
+  submit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Prepare 2.31.5 with build 38 and send it to App Review
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          node --input-type=module <<'JS'
+          import crypto from "node:crypto";
+          const e=process.env, enc=o=>Buffer.from(JSON.stringify(o)).toString("base64url");
+          function token(){const t=Math.floor(Date.now()/1000);const u=enc({alg:"ES256",kid:e.ASC_KEY_ID,typ:"JWT"})+"."+enc({iss:e.ASC_ISSUER_ID,iat:t,exp:t+600,aud:"appstoreconnect-v1"});return u+"."+crypto.sign("sha256",Buffer.from(u),{key:e.ASC_KEY_P8,dsaEncoding:"ieee-p1363"}).toString("base64url");}
+          async function api(method,path,body){const r=await fetch("https://api.appstoreconnect.apple.com/v1/"+path,{method,headers:{Authorization:"Bearer "+token(),"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});const s=await r.text();const j=s?JSON.parse(s):{};if(!r.ok)throw Error(method+" "+path+" "+r.status+" "+JSON.stringify(j.errors));return j;}
+          const WHATS_NEW = [
+            "• Sign-in emails (Forgot password, Confirm your email, Welcome) now come from The Scorecard and open the app directly.",
+            "• The app tells you the exact title of the email to look for.",
+            "• Delete my account says clearly what happens. In the Public group, your golfer name, rounds and handicap are deleted too.",
+            "• Fixes an error message that could appear after deleting an account.",
+          ].join("\n");
+
+          const app=(await api("GET","apps?filter[bundleId]=io.github.willyros01.scorecard")).data[0];
+          if(app.id!=="6817462903")throw Error("Wrong app");
+          const versions=(await api("GET",`apps/${app.id}/appStoreVersions?filter[platform]=IOS&limit=10`)).data;
+          console.log("Versions now:", versions.map(v=>v.attributes.versionString+" "+v.attributes.appStoreState).join(", "));
+          const live=versions.find(v=>v.attributes.appStoreState==="READY_FOR_SALE");
+          if(!live||live.attributes.versionString!=="2.31.4")throw Error("Expected 2.31.4 to be the live version");
+          const build=(await api("GET",`builds?filter[app]=${app.id}&filter[version]=38&filter[preReleaseVersion.version]=2.31.5`)).data[0];
+          if(!build||build.attributes.processingState!=="VALID"||build.attributes.expired)throw Error("Build 38 (2.31.5) is not valid on App Store Connect");
+          console.log("Build 38 valid, uploaded", build.attributes.uploadedDate);
+
+          let ver=versions.find(v=>v.attributes.versionString==="2.31.5");
+          if(!ver){
+            ver=(await api("POST","appStoreVersions",{data:{type:"appStoreVersions",attributes:{platform:"IOS",versionString:"2.31.5",releaseType:"MANUAL"},relationships:{app:{data:{type:"apps",id:app.id}}}}})).data;
+            console.log("CREATED version 2.31.5 (manual release)");
+          } else if(!["PREPARE_FOR_SUBMISSION","DEVELOPER_REJECTED","REJECTED","METADATA_REJECTED"].includes(ver.attributes.appStoreState)) throw Error("2.31.5 is already "+ver.attributes.appStoreState);
+          await api("PATCH","appStoreVersions/"+ver.id,{data:{type:"appStoreVersions",id:ver.id,attributes:{releaseType:"MANUAL"}}});
+          await api("PATCH","appStoreVersions/"+ver.id+"/relationships/build",{data:{type:"builds",id:build.id}});
+          console.log("BUILD 38 attached; release: manual");
+
+          const locs=(await api("GET","appStoreVersions/"+ver.id+"/appStoreVersionLocalizations")).data;
+          const en=locs.find(l=>l.attributes.locale==="en-US");
+          if(!en||!en.attributes.description)throw Error("The English listing was not carried over from 2.31.4");
+          await api("PATCH","appStoreVersionLocalizations/"+en.id,{data:{type:"appStoreVersionLocalizations",id:en.id,attributes:{whatsNew:WHATS_NEW}}});
+          console.log("WHAT'S NEW set");
+
+          /* App Review sign-in: carried over, or copied from 2.31.4. */
+          let rd=null; try{rd=(await api("GET","appStoreVersions/"+ver.id+"/appStoreReviewDetail")).data;}catch{}
+          if(!rd||!rd.attributes.demoAccountName){
+            const old=(await api("GET","appStoreVersions/"+live.id+"/appStoreReviewDetail")).data;
+            const a=old.attributes;
+            if(!a.demoAccountName||!a.demoAccountPassword)throw Error("The review sign-in of 2.31.4 could not be read; nothing submitted");
+            const attrs={contactFirstName:a.contactFirstName,contactLastName:a.contactLastName,contactPhone:a.contactPhone,contactEmail:a.contactEmail,demoAccountName:a.demoAccountName,demoAccountPassword:a.demoAccountPassword,demoAccountRequired:a.demoAccountRequired,notes:a.notes};
+            if(rd) await api("PATCH","appStoreReviewDetails/"+rd.id,{data:{type:"appStoreReviewDetails",id:rd.id,attributes:attrs}});
+            else rd=(await api("POST","appStoreReviewDetails",{data:{type:"appStoreReviewDetails",attributes:attrs,relationships:{appStoreVersion:{data:{type:"appStoreVersions",id:ver.id}}}}})).data;
+            console.log("REVIEW SIGN-IN copied from 2.31.4");
+          } else console.log("REVIEW SIGN-IN carried over");
+
+          /* Send to App Review. */
+          const open=(await api("GET",`reviewSubmissions?filter[app]=${app.id}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW`)).data;
+          const sub=open[0]||(await api("POST","reviewSubmissions",{data:{type:"reviewSubmissions",attributes:{platform:"IOS"},relationships:{app:{data:{type:"apps",id:app.id}}}}})).data;
+          const items=(await api("GET","reviewSubmissions/"+sub.id+"/items?include=appStoreVersion")).data;
+          if(!items.some(i=>i.relationships.appStoreVersion&&i.relationships.appStoreVersion.data&&i.relationships.appStoreVersion.data.id===ver.id))
+            await api("POST","reviewSubmissionItems",{data:{type:"reviewSubmissionItems",relationships:{reviewSubmission:{data:{type:"reviewSubmissions",id:sub.id}},appStoreVersion:{data:{type:"appStoreVersions",id:ver.id}}}}});
+          await api("PATCH","reviewSubmissions/"+sub.id,{data:{type:"reviewSubmissions",id:sub.id,attributes:{submitted:true}}});
+          await new Promise(r=>setTimeout(r,10000));
+          const fin=(await api("GET","reviewSubmissions/"+sub.id)).data.attributes.state;
+          const vfin=(await api("GET","appStoreVersions/"+ver.id)).data.attributes;
+          const bfin=(await api("GET","appStoreVersions/"+ver.id+"/build")).data.attributes.version;
+          console.log("FINAL", JSON.stringify({version:vfin.versionString,state:vfin.appStoreState,submission:fin,build:bfin,release:vfin.releaseType}));
+          if(!["WAITING_FOR_REVIEW","IN_REVIEW"].includes(fin)||bfin!=="38")throw Error("Submission not confirmed");
+          console.log("PASS The Scorecard 2.31.5 (build 38) is waiting for App Review; manual release");
+          JS
