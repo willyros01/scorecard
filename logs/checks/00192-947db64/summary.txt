@@ -1,9 +1,9 @@
 kind:    checks
 result:  bootstrap=success verify=success web=success
 branch:  v2
-commit:  a97cbbf6beaad01c4d1a436761b7ee4e4129702e
-run:     160 (id 42114258740)
-time:    2026-11-05T21:38:48Z
+commit:  947db6418cc625fd62405cab282d4371f851a294
+run:     192 (id 46276680906)
+time:    2026-11-29T15:10:41Z
 
 --- last lines of bootstrap.log ---
 
@@ -13,7 +13,7 @@ OK    V2 every package is exactly the approved version
 
   vendor/firebase/firebase-10.12.0.js  384.2kb
 
-⚡ Done in 71ms
+⚡ Done in 44ms
 OK    V3 the committed bundle is identical to a fresh build
 OK    V4 no remote code in the 19 packaged files
 OK    V5 Capacitor core, cli and ios are 8.5.2
