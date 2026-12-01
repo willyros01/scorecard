@@ -14,6 +14,14 @@ on:
   schedule:
     - cron: "0 7 * * *"   # 07:00 UTC = 3 am Toronto in summer, 2 am in winter
   workflow_dispatch:
+    inputs:
+      task:
+        description: Select the backup or The Marker rounds report
+        type: choice
+        options:
+          - backup
+          - marker-round-report
+        default: backup
   # Also once whenever this job changes on main (that is how the first night runs).
   push:
     branches: [main]
@@ -32,6 +40,7 @@ concurrency:
 
 jobs:
   backup:
+    if: github.event_name != 'workflow_dispatch' || inputs.task != 'marker-round-report'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -66,3 +75,49 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/nightly-backup.yml/enable"
+
+  marker-round-report:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'marker-round-report' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Sign in to Google with the read-only backup identity
+        id: auth
+        uses: google-github-actions/auth@v3.0.0
+        with:
+          workload_identity_provider: projects/811267714235/locations/global/workloadIdentityPools/scorecard-backup/providers/nightly-backup
+          service_account: scorecard-backup@scorecard-f41b8.iam.gserviceaccount.com
+          token_format: access_token
+          create_credentials_file: false
+      - name: Query Firestore and encrypt the report
+        env:
+          ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [[ "${#BACKUP_PASSPHRASE}" -lt 16 ]]; then
+            echo "::error::The Scorecard backup passphrase is missing or too short."
+            exit 1
+          fi
+          report="$RUNNER_TEMP/Marker-Rounds.md"
+          trap 'rm -f "$report"' EXIT
+          node build/marker-round-report.mjs "$report"
+          printf '%s\n' "$BACKUP_PASSPHRASE" |
+            gpg --batch --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 \
+              --output "$report.gpg" "$report"
+      - name: Upload the encrypted report
+        uses: actions/upload-artifact@v4
+        with:
+          name: marker-round-report
+          path: ${{ runner.temp }}/Marker-Rounds.md.gpg
+          if-no-files-found: error
+          retention-days: 7
