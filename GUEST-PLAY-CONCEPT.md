@@ -2,6 +2,8 @@
 
 **Status — Concept for review**
 
+**Target implementation window — Around March 2027**, ahead of the spring golf season. This is a planning target.
+
 Let a golfer open The Scorecard, record a round, and return to their handicap history without creating a registered account. The goal is to make the first round easy and give golfers a reason to come back.
 
 ## First round and ongoing guest use
