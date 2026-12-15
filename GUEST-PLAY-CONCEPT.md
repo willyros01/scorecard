@@ -18,11 +18,15 @@ The first device keeps its guest session. On that device, the golfer taps **Link
 
 ### Recover on a new device
 
-After the first successful save, show **Round saved** with an optional **Save recovery code** action. The golfer can keep playing immediately. Keep the action available in settings. A recovery code works without an email address or password. A golfer can also choose to add a supported sign-in method for recovery.
+After the first successful save, show **Round saved** with an optional **Add recovery email** action. A golfer can skip this and keep playing. Keep recovery settings available under **My Rounds**. To add an email, ask for the address and send a verification link. Activate email recovery only after the golfer verifies the address and it is linked to their existing guest record. This does not require a password or a sign-up form. Keep recovery email private and use it only for access to the golfer's record.
 
-On another device, show **Link a device** and **Use recovery code** under **Find my rounds**. The golfer enters the code and taps **Restore My Rounds**. Restore the same golfer record and show **Rounds restored**. If the golfer started from a shared Marker link, return directly to that round preview with the restored record selected.
+On another device, show these options under **Find my rounds**, in order:
 
-A golfer with neither a linked device nor a saved recovery method cannot restore access on their own. A name, last course, approximate round date, or frequent course may help locate a record during support, but those details do not prove ownership.
+1. **Use my old device** to approve the link from a device that already has the rounds.
+2. **Send me a link** to receive a one-time link at a previously verified recovery email.
+3. **Use recovery code** as the fallback for golfers who saved a code in settings.
+
+After recovery, show **Rounds restored**. If the golfer started from a shared Marker link, return directly to that round preview with the restored record selected. A golfer with no linked device, verified recovery email, or saved recovery code cannot restore access on their own. A display name, last course, or approximate round date may help support locate a record. Leave city and birthday out of the recovery form and require proof of access before restoring a record.
 
 ## Public groups and rankings
 
@@ -36,7 +40,7 @@ The Marker supports up to four players on one card. Manually entered guests star
 
 1. When the card is finished, the scorer can select **Share guest rounds**. The Marker offers a separate **Save to The Scorecard** link for each guest's round. If all four players are guests, there can be four links.
 2. The scorer sends each player their own link through WhatsApp, Messages, email, or the device share menu. The link previews the player's name on the card, course, date, and score. Viewing the preview creates no golfer profile.
-3. If The Scorecard can identify the golfer from an active session, show **Save to My Rounds** and which golfer record will receive the score. If the session is unfamiliar, show **Find my rounds** first, with **Link a device** and **Use recovery code** as the guest options. The golfer can also open the original link on their usual device or use a sign-in they previously linked. Keep the round available through the original link while they connect, and let them review it again before saving.
+3. If The Scorecard can identify the golfer from an active session, show **Save to My Rounds** and which golfer record will receive the score. If the session is unfamiliar, show **Find my rounds** first, with device linking, a verified email link, and the recovery code as a fallback. The golfer can also open the original link on their usual device or use a sign-in they previously linked. Keep the round available through the original link while they connect, and let them review it again before saving.
 4. The unfamiliar-device screen also offers **I'm new to The Scorecard**. This shows the confirmation **Start a new round history?** with **Create & save** and **Back**. **Create & save** creates a guest profile and saves the round together. Viewing, connecting, or leaving the page creates no golfer profile. The app cannot infer an existing golfer from the name on the card. A returning golfer needs access to a linked device or a previously set up recovery method to reopen their existing record.
 5. The round goes into **My Rounds**. The golfer can join a public group separately, with the same guest record and without an invitation. Sharing or claiming a score does not automatically publish it to a group.
 
@@ -49,14 +53,14 @@ The server validates the card data and the claim, uses the card ID and a stable 
 | Shared round on a recognized device | Preview and **Save to My Rounds**. One tap to save. |
 | Shared round on an unfamiliar device | Preview, **Find my rounds**, and **I'm new to The Scorecard**. |
 | First-time guest on a shared link | **I'm new to The Scorecard** → **Create & save**. |
-| Recovery after the first save | **Round saved** with optional **Save recovery code**. |
-| Restore a guest record | **Find my rounds** → **Use recovery code** → enter the code and tap **Restore My Rounds**. |
+| Recovery after the first save | **Round saved** with optional **Add recovery email**. |
+| Restore a guest record | **Find my rounds** → **Use my old device**, **Send me a link**, or **Use recovery code**. |
 
 Keep the score preview visible while the golfer chooses what to do. Show the first-time or returning choice only when the current session does not identify the golfer. Keep device linking, recovery, and group joining out of the normal save flow.
 
 ## Firebase design considerations
 
 - Reuse the existing golfer, round, handicap, and group-membership logic. Check how existing invite-based guests and roster entries are represented before deciding how to link them to the new entry point.
-- Enforce access, device pairing, group membership, and ranking eligibility through server checks and Firestore rules. Pairing and recovery code attempts should be rate-limited. Use a short-lived, single-use pairing code and store only a protected verifier for a recovery code. Replace a recovery code after successful use. Treat names as display text and grant access through authenticated device or account relationships.
+- Enforce access, device pairing, group membership, and ranking eligibility through server checks and Firestore rules. Rate-limit device pairing and recovery attempts. Use expiring, single-use email links. Give the same response to a recovery request regardless of whether the address has a record. Use a short-lived, single-use pairing code and store only a protected verifier for a recovery code. Replace a recovery code after successful use. Treat names as display text and grant access through authenticated device or account relationships.
 - Preserve guest accounts and data with saved rounds through Firebase and Scorecard cleanup policies. Verify those policies before making a long-term guest storage promise.
-- Verify the concept end to end with a first round before sign-up, return on the same device, offline retry, pairing a second device, open public-group entry without an invitation, two guests with similar names in a public group, a four-guest Marker card with separate claims, a round preview that creates no profile, a returning guest opening the link in a new browser and saving to their existing record, first-time guest confirmation, duplicate claim attempts, recovery on a new device with the Marker preview restored, and optional sign-in that preserves round history.
+- Verify the concept end to end with a first round before sign-up, return on the same device, offline retry, pairing a second device, open public-group entry without an invitation, two guests with similar names in a public group, a four-guest Marker card with separate claims, a round preview that creates no profile, a returning guest opening the link in a new browser and saving to their existing record, first-time guest confirmation, duplicate claim attempts, email recovery on a new device with the Marker preview restored, recovery code fallback, and recovery that preserves the same round history.
