@@ -18,15 +18,25 @@ The first device keeps its guest session. On that device, the golfer taps **Link
 
 A golfer can optionally add a supported sign-in method for recovery and keep the same golfer record. If all linked devices are lost or their guest sessions are cleared, access depends on having set up a recovery method. Explain this when the golfer links a device or opens account settings.
 
-## Public-group rankings
+## Public groups and rankings
 
-Personal use can stay unnamed. Ask for a **public display name** when the golfer joins a public group, and show how it will appear before they join. For example, the ranking can display **Willy R.** with a Scorecard index of **18.0**.
+Public groups adopt the same guest model. From **Public Groups**, open a group and tap **Join and Play**. Anyone can join immediately with a public display name, without an invitation, join code, registration, or advance approval. Show how the name will appear before joining. Personal play can stay unnamed. Private groups continue to use their invitation flow.
 
-A ranking row belongs to one golfer ID within the group. If a name is already in use in that group, ask the new member to choose a distinct display name. A group organizer can confirm a golfer's identity when the group's entry policy calls for it. The organizer's confirmation and the public name serve different purposes. Guests follow the same group permissions and ranking eligibility rules as other golfers. Private rounds and account identifiers stay private. A rename or a second device updates the same row.
+A ranking row belongs to one golfer ID within the group. If a name is already in use in that group, ask the new member to choose a distinct display name. For example, the ranking can show **Willy R.** with a Scorecard index of **18.0**. Guests follow the same ranking eligibility rules as other golfers. Private rounds and account identifiers stay private. A rename or a second device updates the same row.
+
+## Bring a guest round over from The Marker
+
+The Marker supports up to four players on one card. Manually entered guests start with a name on the card. The name does not establish which Scorecard golfer owns the round, even if a public-group name matches.
+
+1. When the card is finished, the scorer can select **Share guest rounds**. The Marker offers a separate **Save to The Scorecard** link for each guest's round. If all four players are guests, there can be four links.
+2. The scorer sends each player their own link. It opens The Scorecard and shows that player's name on the card, course, date, and score so they can confirm the round. They save it into their current Scorecard golfer record or start as a guest immediately.
+3. The round goes into **My Rounds**. The golfer can join a public group separately, with the same guest record and without an invitation. Sharing or claiming a score does not automatically publish it to a group.
+
+The server validates the card data and the claim, uses the card ID and a stable player ID within that card to prevent duplicate posting, and lets each claim be used for only that player's round. A repeated claim by the same golfer returns the saved round. A claim already used by someone else needs a correction process before another golfer can save it. Keep the existing signed-in posting flow for players already linked to a Scorecard golfer. A later enhancement could let a guest choose to link their Scorecard record before a round, so repeat players can skip the end-of-round claim step.
 
 ## Firebase design considerations
 
 - Reuse the existing golfer, round, handicap, and group-membership logic. Check how existing invite-based guests and roster entries are represented before deciding how to link them to the new entry point.
 - Enforce access, device pairing, group membership, and ranking eligibility through server checks and Firestore rules. Pairing codes should be rate-limited and consumed only once. Treat names as display text and grant access through authenticated device or account relationships.
 - Preserve guest accounts and data with saved rounds through Firebase and Scorecard cleanup policies. Verify those policies before making a long-term guest storage promise.
-- Verify the concept end to end with a first round before sign-up, return on the same device, offline retry, pairing a second device, two guests with similar names in a public group, and optional sign-in that preserves round history.
+- Verify the concept end to end with a first round before sign-up, return on the same device, offline retry, pairing a second device, open public-group entry without an invitation, two guests with similar names in a public group, a four-guest Marker card with separate claims, duplicate claim attempts, and optional sign-in that preserves round history.
