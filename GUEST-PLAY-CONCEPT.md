@@ -48,11 +48,25 @@ The Marker supports up to four players on one card. Manually entered guests star
 
 The server validates the card data and the claim, uses the card ID and a stable player ID within that card to prevent duplicate posting, and lets each claim be used for only that player's round. A repeated claim by the same golfer returns the saved round. A claim already used by someone else needs a correction process before another golfer can save it. Keep the existing signed-in posting flow for players already linked to a Scorecard golfer. A later enhancement could let a guest choose to link their Scorecard record before a round, so repeat players can skip the end-of-round claim step.
 
+## Handicap summary after posting
+
+Once The Scorecard confirms the post, show **Round posted** and **Your handicap after this round** on the same screen. A guest who opened the Marker link can see the summary in their browser without installing The Scorecard or registering. Use a large type size for the index and a short status line.
+
+| What The Scorecard knows | What the guest sees |
+| --- | --- |
+| A calculated Scorecard index is available | Current index, previous index when available, and how much it changed. Show **No change** if the index stayed the same. |
+| The guest is still building their index | The score differential for this round, how many qualifying rounds are on file, and how many more are needed for the first calculated index. If a starting index is in use, label it **Starting index**. |
+| This round does not count toward the index | Keep the current index or progress visible and show a short reason when available. |
+| The post is waiting to sync | Show **Waiting to post**. Show the updated summary only after The Scorecard has accepted the round and recalculated the index. |
+
+Include the course, date, score, and round differential when available. Show just the recipient's information. Require the guest session that controls the golfer record before showing any history or previously recorded index. Keep those details out of the unclaimed link preview and public rankings.
+
 ## Screen copy and steps
 
 | Situation | What the golfer sees |
 | --- | --- |
 | Shared round on a recognized device | Preview and **Save to My Rounds**. One tap to save. |
+| Guest round successfully posted | **Round posted** and **Your handicap after this round**, viewable in the browser. |
 | Shared round on an unfamiliar device | Preview, **Find my rounds**, and **I'm new to The Scorecard**. |
 | First-time guest on a shared link | **I'm new to The Scorecard** → **Create & save**. |
 | Recovery after the first save | **Round saved** with optional **Add recovery email**. |
@@ -65,4 +79,4 @@ Keep the score preview visible while the golfer chooses what to do. Show the fir
 - Reuse the existing golfer, round, handicap, and group-membership logic. Check how existing invite-based guests and roster entries are represented before deciding how to link them to the new entry point.
 - Enforce access, device pairing, group membership, and ranking eligibility through server checks and Firestore rules. Rate-limit device pairing and recovery attempts. Use expiring, single-use email links. Give the same response to a recovery request regardless of whether the address has a record. Use a short-lived, single-use pairing code and store only a protected verifier for a recovery code. Replace a recovery code after successful use. Treat names as display text and grant access through authenticated device or account relationships.
 - Preserve guest accounts and data with saved rounds through Firebase and Scorecard cleanup policies. Verify those policies before making a long-term guest storage promise.
-- Verify the concept end to end with a first round before sign-up, return on the same device, offline retry, pairing a second device, open public-group entry without an invitation, two guests with similar names in a public group, a four-guest Marker card with separate claims, a round preview that creates no profile, a returning guest opening the link in a new browser and saving to their existing record, first-time guest confirmation, duplicate claim attempts, email recovery on a new device with the Marker preview restored, recovery code fallback, and recovery that preserves the same round history.
+- Verify the concept end to end with a first round before sign-up, return on the same device, offline retry, pairing a second device, open public-group entry without an invitation, two guests with similar names in a public group, a four-guest Marker card with separate claims, a round preview that creates no profile, a browser-based handicap summary after posting with and without an established index, a returning guest opening the link in a new browser and saving to their existing record, first-time guest confirmation, duplicate claim attempts, email recovery on a new device with the Marker preview restored, recovery code fallback, and recovery that preserves the same round history.
